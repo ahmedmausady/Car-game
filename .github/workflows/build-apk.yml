@@ -14,8 +14,11 @@ jobs:
 
       - name: Unzip project files
         run: |
+          rm -rf project
           mkdir -p project
           unzip -o CarTiltGame.zip -d project
+          rm -f project/app/src/main/res/drawable/README.txt
+          ls -la project/app/src/main/res/drawable/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,9 +36,33 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Ensure Google Maven in settings.gradle
+        run: |
+          if ! grep -q "pluginManagement" project/settings.gradle; then
+            cat << 'EOF' > project/settings.gradle.tmp
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+            cat project/settings.gradle.tmp project/settings.gradle > project/settings.gradle.new
+            mv project/settings.gradle.new project/settings.gradle
+            rm -f project/settings.gradle.tmp
+          fi
+
       - name: Build Debug APK
         working-directory: project
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
